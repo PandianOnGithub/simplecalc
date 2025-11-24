@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple HTML Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the calculator buttons */
+        .calc-btn {
+            padding: 1rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+            border-radius: 1rem;
+            transition: all 150ms ease-in-out;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .calc-btn:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        }
+        .calc-btn:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-900 flex items-center justify-center p-4 font-sans antialiased">
+
+    <div class="w-full max-w-sm bg-gray-800 p-6 rounded-3xl shadow-2xl">
+        <!-- The h1 header has been removed -->
+
+        <!-- Display Screen -->
+        <div class="bg-gray-700 p-4 mb-6 rounded-2xl shadow-inner text-right min-h-[100px] flex flex-col justify-end">
+            <div id="expression-display" class="text-sm text-gray-400 min-h-[20px] overflow-hidden whitespace-nowrap text-ellipsis"></div>
+            <div id="main-display" class="text-5xl font-light text-white overflow-hidden whitespace-nowrap text-ellipsis max-w-full">0</div>
+        </div>
+
+        <!-- Calculator Grid -->
+        <div class="grid grid-cols-4 gap-3">
+            <!-- Row 1 -->
+            <button id="btn-ac" class="calc-btn bg-gray-300 text-gray-800 hover:bg-gray-400 focus:ring-gray-500 col-span-2">AC</button>
+            <button data-operator="/" class="calc-btn bg-orange-400 text-white hover:bg-orange-500 focus:ring-orange-600">/</button>
+            <button data-operator="*" class="calc-btn bg-orange-400 text-white hover:bg-orange-500 focus:ring-orange-600">*</button>
+            <!-- Row 2 -->
+            <button data-number="7" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">7</button>
+            <button data-number="8" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">8</button>
+            <button data-number="9" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">9</button>
+            <button data-operator="-" class="calc-btn bg-orange-400 text-white hover:bg-orange-500 focus:ring-orange-600">-</button>
+            <!-- Row 3 -->
+            <button data-number="4" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">4</button>
+            <button data-number="5" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">5</button>
+            <button data-number="6" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">6</button>
+            <button data-operator="+" class="calc-btn bg-orange-400 text-white hover:bg-orange-500 focus:ring-orange-600">+</button>
+            <!-- Row 4 & 5 -->
+            <button data-number="1" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">1</button>
+            <button data-number="2" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">2</button>
+            <button data-number="3" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">3</button>
+            <button id="btn-equals" class="calc-btn bg-green-600 text-white hover:bg-green-700 focus:ring-green-800 row-span-2">=</button>
+            <!-- Row 5 continuation -->
+            <button data-number="0" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300 col-span-2">0</button>
+            <button id="btn-decimal" class="calc-btn bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300">.</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Calculator State ---
+        let displayValue = '0';
+        let expression = '';
+        let waitingForNewValue = false;
+        
+        // --- DOM Elements ---
+        const mainDisplay = document.getElementById('main-display');
+        const expressionDisplay = document.getElementById('expression-display');
+
+        /**
+         * Updates both the internal state and the DOM displays.
+         */
+        function updateDisplay() {
+            mainDisplay.textContent = displayValue.substring(0, 16);
+            
+            // Only show expression if it's different from the main display (i.e., we're not just showing the final result)
+            if (expression.length > 0 && expression !== displayValue) {
+                expressionDisplay.textContent = expression;
+            } else {
+                expressionDisplay.textContent = '';
+            }
+        }
+
+        /**
+         * Safely calculates the result of a mathematical expression string (reusing the logic from the React version).
+         */
+        function safeCalculate(expr) {
+            try {
+                // Sanitize the expression: ensure only numbers, operators, and parentheses are present
+                const sanitizedExpression = expr.replace(/[^-()\d/*+.]/g, '');
+                
+                // Use the Function constructor for safe dynamic execution of arithmetic expressions.
+                const result = new Function('return ' + sanitizedExpression)();
+
+                if (isNaN(result) || !isFinite(result)) {
+                    throw new Error('Invalid calculation result');
+                }
+
+                return result;
+
+            } catch (e) {
+                console.error("Calculation error:", e);
+                return 'Error';
+            }
+        }
+
+        // --- Handlers ---
+
+        function clearAll() {
+            displayValue = '0';
+            expression = '';
+            waitingForNewValue = false;
+            updateDisplay();
+        }
+
+        function handleNumber(number) {
+            if (waitingForNewValue) {
+                displayValue = String(number);
+                expression = String(number);
+                waitingForNewValue = false;
+            } else {
+                const isOperatorAtEnd = ['+', '-', '*', '/'].includes(expression.slice(-1));
+
+                if (displayValue === '0' || isOperatorAtEnd) {
+                    if (displayValue === '0' && number === '0') return; // Avoid leading zeros
+                    
+                    if (displayValue === '0' && !isOperatorAtEnd) {
+                        // If starting new calculation or replacing initial '0'
+                        expression = String(number);
+                    } else if (isOperatorAtEnd) {
+                         // Append to expression after an operator
+                         expression += String(number);
+                    } else {
+                         // This path shouldn't typically be hit if displayValue is '0'
+                         expression = expression.slice(0, -(displayValue === '0' ? 1 : displayValue.length)) + String(number);
+                    }
+
+                    displayValue = String(number);
+
+                } else {
+                    // Continue building the current number
+                    displayValue += String(number);
+                    expression += String(number);
+                }
+            }
+            updateDisplay();
+        }
+
+        function handleDecimal() {
+            if (waitingForNewValue) {
+                displayValue = '0.';
+                expression = '0.';
+                waitingForNewValue = false;
+                updateDisplay();
+                return;
+            }
+
+            // Only allow one decimal point per number segment
+            if (!displayValue.includes('.')) {
+                displayValue += '.';
+                expression += '.';
+            }
+            updateDisplay();
+        }
+
+        function handleOperator(operator) {
+            if (expression === '') {
+                expression = '0' + operator;
+            } else {
+                const lastChar = expression.slice(-1);
+                const isOperator = ['+', '-', '*', '/'].includes(lastChar);
+
+                if (isOperator) {
+                    // Replace the trailing operator
+                    expression = expression.slice(0, -1) + operator;
+                } else {
+                    // Append the new operator
+                    expression += operator;
+                }
+            }
+            
+            // Prepare display for the next number input
+            displayValue = '0'; 
+            waitingForNewValue = false;
+            updateDisplay();
+        }
+
+        function handleEquals() {
+            // Clean up the expression: remove trailing operators before calculation
+            let finalExpression = expression.trim();
+            while (['+', '-', '*', '/'].includes(finalExpression.slice(-1))) {
+                finalExpression = finalExpression.slice(0, -1);
+            }
+
+            if (finalExpression === '') return;
+
+            const result = safeCalculate(finalExpression);
+
+            if (result === 'Error') {
+                displayValue = 'Error';
+                expression = '';
+            } else {
+                let resultString = String(result);
+
+                // Simple rounding logic
+                if (resultString.includes('.') && resultString.length > 10) {
+                    resultString = parseFloat(result).toFixed(8).replace(/\.?0+$/, ''); 
+                }
+                
+                displayValue = resultString.substring(0, 16);
+                expression = displayValue;
+            }
+
+            waitingForNewValue = true;
+            updateDisplay();
+        }
+
+
+        // --- Event Listeners Setup ---
+        window.onload = () => {
+            document.querySelectorAll('[data-number]').forEach(button => {
+                button.addEventListener('click', (e) => handleNumber(e.target.dataset.number));
+            });
+
+            document.querySelectorAll('[data-operator]').forEach(button => {
+                button.addEventListener('click', (e) => handleOperator(e.target.dataset.operator));
+            });
+
+            document.getElementById('btn-ac').addEventListener('click', clearAll);
+            document.getElementById('btn-decimal').addEventListener('click', handleDecimal);
+            document.getElementById('btn-equals').addEventListener('click', handleEquals);
+            
+            updateDisplay(); // Initialize display
+        };
+    </script>
+</body>
+</html>
